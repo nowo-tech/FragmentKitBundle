@@ -12,7 +12,7 @@
 
 ## Requirements
 
-- PHP `>= 8.2`, `< 8.6`
+- PHP `>= 8.2`, `< 8.7`
 - Symfony `^7.4 || ^8.0`
 - `symfony/twig-bundle`
 - Framework fragments enabled (`framework.fragments`)

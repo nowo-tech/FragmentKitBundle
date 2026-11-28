@@ -2,7 +2,7 @@
 
 ## Project
 
-- PHP `>=8.2 <8.6`, Symfony `^7.4 || ^8.0` (CI: 7.4, 8.0, 8.1).
+- PHP `>=8.2 <8.7`, Symfony `^7.4 || ^8.0` (CI: 7.4, 8.0, 8.1).
 - Strict types, PHPDoc in English, PSR-12 + Symfony CS Fixer.
 - No `doctrine/annotations`; use PHP 8 attributes.
 
