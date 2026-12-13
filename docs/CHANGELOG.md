@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## Table of contents
 
 - [[Unreleased]](#unreleased)
+- [[1.4.1] - 2026-12-13](#141---2026-12-13)
 - [[1.4.0] - 2026-11-13](#140---2026-11-13)
 - [[1.3.4] - 2026-11-12](#134---2026-11-12)
 - [[1.3.3] - 2026-11-10](#133---2026-11-10)
@@ -30,11 +31,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-13
+
 ### Changed
 
 - PHP 8.6 and Symfony 8.2 support in CI (both stable, no allowed failures): `composer.json` allows PHP below 8.7 (was below 8.6) and a forward-compatibility workflow runs the suite on PHP 8.6 and on Symfony 8.2.
 - Demo: runs in UiKit's demo platform shell (`nowo-tech/ui-kit-bundle` ^2.60); the demo's own header is gone and the pages use the shell page headers and section cards. Demo only, no bundle change.
 - Demo: Symfony 8.2.
+
+[1.4.1]: https://github.com/nowo-tech/FragmentKitBundle/releases/tag/v1.4.1
 
 ## [1.4.0] - 2026-11-13
 
