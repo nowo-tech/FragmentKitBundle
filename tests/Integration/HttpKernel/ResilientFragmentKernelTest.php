@@ -122,7 +122,8 @@ final class ResilientFragmentKernelTest extends TestCase
         $this->kernel->boot();
         $reporter        = $this->reporter();
         $reporter->throw = true;
-        $httpKernel      = $this->kernel->getContainer()->get('http_kernel');
+        self::assertNotNull($this->kernel);
+        $httpKernel = $this->kernel->getContainer()->get('http_kernel');
         self::assertInstanceOf(HttpKernel::class, $httpKernel);
 
         $page = static function (string $path) use ($reporter, $httpKernel): string {
@@ -159,6 +160,7 @@ final class ResilientFragmentKernelTest extends TestCase
         $this->kernel->boot();
         $this->reporter()->throw = $reporterThrows;
 
+        self::assertNotNull($this->kernel);
         $response = $this->kernel->handle(Request::create($path), HttpKernelInterface::MAIN_REQUEST, false);
         self::assertSame(200, $response->getStatusCode());
 
