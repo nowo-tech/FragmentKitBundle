@@ -93,11 +93,19 @@ The extras `fragment.parent_uri` and `fragment.uri` contain the address without 
 messages the bundle removes:
 
 - the query of an address: up to the closing quote when the address is in quotes, or else up to the next space or quote.
-  An address without a scheme (`/orders?token=…`) needs a `?` followed by `name=`; other text is not changed;
+  Without a scheme (`/orders?token=…`) only a `?` followed by a name and `=` counts as a query;
 - the credentials of an address (`https://user:password@…`).
 
-Secrets inside a path (`/reset/TOKEN`), encoded addresses (`/x%3Ftoken=…`) and addresses that are not valid
-(`https://user:pa/ss@…`) stay as they are. Other parts of the event come from the Sentry SDK, not from this bundle, and can
+These forms are not recognised, so a secret in them stays:
+
+- a secret inside a path (`/reset/TOKEN`) and an encoded address (`/x%3Ftoken=…`);
+- a password with a raw `/`, `?` or `#` (`https://user:pa/ss@…`), which is not a valid address;
+- without a scheme, a query whose first name has a character other than letters, digits and `_ . % [ ] & -`
+  (`/x?a/b=1&token=…`);
+- the rest of a query after a raw quote, unless a letter, a digit, `_`, `&` or `%` follows the quote (`?q="a"+b&token=…`);
+- outside quotes, the rest of a query after a raw space.
+
+Other parts of the event come from the Sentry SDK, not from this bundle, and can
 contain the full address: request data, breadcrumbs and stack trace arguments. Use the SDK options for them.
 
 ## FrankenPHP worker

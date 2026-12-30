@@ -27,7 +27,10 @@ use Sentry\State\HubInterface;
 final readonly class SentryFragmentFailureReporter implements FragmentFailureReporterInterface
 {
     /** What starts a query: the first `?` or `#` of an address with a scheme; in any other text, only a `?` with `name=`. */
-    private const NAMED_QUERY = '\?(?=[\w.%\[\]&-]*=)';
+    private const NAMED_QUERY = '\?(?=[\w.%\[\]&-]+=)';
+
+    /** What follows the scheme, also as JSON writes it (`:\/\/`). */
+    private const SCHEME_END = ':(?://|\\\\/\\\\/)';
 
     /** Opening and closing quote of a quoted text. */
     private const QUOTES = ['"' => '"', "'" => "'", '`' => '`', '<' => '>'];
@@ -112,9 +115,10 @@ final readonly class SentryFragmentFailureReporter implements FragmentFailureRep
      * - the credentials: what is between `//` and `@`.
      *
      * A quote followed by a letter, a digit, `_`, `&` or `%` does not close anything: it is part of the query. Without a scheme
-     * only a `?` followed by `name=` starts a query, so regular expressions and plain text stay as they are.
+     * only a `?` followed by `name=` (letters, digits and `_ . % [ ] & -`) starts a query. Text without that form, such as most
+     * regular expressions, stays as it is.
      *
-     * Not removed: secrets inside a path, encoded addresses and addresses that are not valid.
+     * Not removed: see "Addresses in the reports" in docs/USAGE.md.
      *
      * No pattern reads the same text twice (possessive quantifiers), so the time grows with the length of the message only.
      * If PCRE still gives up (a message of megabytes made of quotes, without JIT), the message is replaced, never sent as it is.
@@ -123,14 +127,14 @@ final readonly class SentryFragmentFailureReporter implements FragmentFailureRep
     {
         $patterns = [];
         foreach (self::QUOTES as $open => $close) {
-            $withScheme = '[^"\'`<>?#:]*+(?::(?!//)[^"\'`<>?#:]*+)*+://[^\s"\'`<>?#]*+\K[?#]';
+            $withScheme = '[^"\'`<>?#:]*+(?:(?!' . self::SCHEME_END . '):[^"\'`<>?#:]*+)*+' . self::SCHEME_END . '[^\s"\'`<>?#]*+\K[?#]';
             $other      = '[^"\'`<>?]*+\K' . self::NAMED_QUERY;
             $patterns[] = '~(?<![\w\x80-\xff])' . $open . '(?:' . $withScheme . '|' . $other . ')' . self::upTo($close, '') . '~';
         }
 
         $rest       = self::upTo('"\'`<>', '\s');
-        $patterns[] = '~://[^\s"\'`<>?#]*+\K(?:[?#]' . $rest . ')?+|' . self::NAMED_QUERY . $rest . '~';
-        $patterns[] = '~//\K(?:' . self::upTo('"\'`<>', '\s/?#@') . '@)++~';
+        $patterns[] = '~' . self::SCHEME_END . '[^\s"\'`<>?#]*+\K(?:[?#]' . $rest . ')?+|' . self::NAMED_QUERY . $rest . '~';
+        $patterns[] = '~(?://|' . self::SCHEME_END . ')\K(?:' . self::upTo('"\'`<>', '\s/?#@') . '@)++~';
 
         return preg_replace($patterns, '', $message) ?? '[message removed: its addresses could not be cleaned]';
     }

@@ -123,12 +123,15 @@ final class SentryFragmentFailureReporterTest extends TestCase
         ini_set('pcre.jit', '0');
         ini_set('pcre.backtrack_limit', '1');
         $scope->processors[0]($event);
+        // PHPUnit needs PCRE to report a failure.
+        ini_restore('pcre.backtrack_limit');
 
         $this->assertSame('[message removed: its addresses could not be cleaned]', $event->getExceptions()[0]->getValue());
     }
 
     /**
-     * The time must grow with the length only: with a quadratic pattern each of these takes minutes.
+     * The time must grow with the length only. 5 MB is enough to notice: without the "or the end of the message" of the quote
+     * pattern, 0.2 MB of `"a?x=1 ` took 1.4 s with JIT and 15 s without, four times as long for twice the size.
      */
     #[DataProvider('provideLongMessages')]
     public function testLongMessagesAreCleanedInLinearTime(string $unit, string $jit): void
@@ -147,8 +150,12 @@ final class SentryFragmentFailureReporterTest extends TestCase
 
         $value = $event->getExceptions()[0]->getValue();
         $this->assertLessThan(5.0, $seconds);
-        $this->assertStringNotContainsString('token=S', $value);
-        $this->assertStringNotContainsString('u:p@', $value);
+        // Not assertStringNotContainsString(): it would print megabytes.
+        $this->assertFalse(str_contains($value, 'token=S'), 'The query is still there.');
+        $this->assertFalse(str_contains($value, 'u:p@'), 'The credentials are still there.');
+        if ($unit !== '"a?x=1 ' || $jit === '1') {
+            $this->assertFalse(str_contains($value, 'message removed'), 'PCRE gave up.');
+        }
     }
 
     #[DataProvider('provideSeverityLevels')]
@@ -223,18 +230,25 @@ final class SentryFragmentFailureReporterTest extends TestCase
         yield 'hash, with a scheme' => ['Error "https://h.test/x#token=S" and https://h.test/y#S now', 'Error "https://h.test/x" and https://h.test/y now'];
         yield 'address in a quoted text' => ['Failed "for \'https://h.test/x?token=S\' today"', 'Failed "for \'https://h.test/x\' today"'];
         yield 'several addresses' => ['"/a?b=S" https://h.test/c?S `d?e=S` \'/f?g=S\'', '"/a" https://h.test/c `d` \'/f\''];
+        yield 'space in the query, single quotes' => ["Error 'https://h.test/x?q=a b&token=S' (403)", "Error 'https://h.test/x' (403)"];
+        yield 'space in the query, backticks' => ['Error `https://h.test/x?q=a b&token=S` (403)', 'Error `https://h.test/x` (403)'];
+        yield 'space in the query, angle brackets' => ['Error <https://h.test/x?q=a b&token=S> (403)', 'Error <https://h.test/x> (403)'];
+        yield 'JSON with escaped slashes' => ['{"url":"https:\/\/u:p@h.test\/x?S","id":7}', '{"url":"https:\/\/h.test\/x","id":7}'];
+        yield 'escaped slashes without quotes' => ['Error https:\/\/u:p@h.test\/x?S now', 'Error https:\/\/h.test\/x now'];
         yield 'JSON' => ['{"url":"https://h.test/x?token=S","id":7}', '{"url":"https://h.test/x","id":7}'];
 
         foreach ([
-            'regular expression with ?'    => 'Parameter must match "/^a?b$/".',
-            'regular expression with #'    => 'Parameter must match "/#[a-z]+#/i".',
-            'path with #'                  => 'Cannot read "/tmp/a#b.php".',
-            'question after a quoted text' => 'Got "yes"/no? Use "x" instead',
-            'accent before a quote'        => 'Got "café"/no? Use "x" instead',
-            'question'                     => "Isn't it 'here'? a = b",
-            'address without a query'      => 'Error "https://h.test/@user/x" and https://h.test/y.',
-            'question after an address'    => 'Error "https://h.test/y failed, why?" #5',
-            'mail address'                 => 'Mail to a@b.test failed',
+            'regular expression with a lookahead' => 'Password must match "/^(?=.*\d)[a-z]+$/".',
+            'PHP code'                            => 'Unexpected "$a ??= 1" on line 3, or $a ??= 1',
+            'regular expression with ?'           => 'Parameter must match "/^a?b$/".',
+            'regular expression with #'           => 'Parameter must match "/#[a-z]+#/i".',
+            'path with #'                         => 'Cannot read "/tmp/a#b.php".',
+            'question after a quoted text'        => 'Got "yes"/no? Use "x" instead',
+            'accent before a quote'               => 'Got "café"/no? Use "x" instead',
+            'question'                            => "Isn't it 'here'? a = b",
+            'address without a query'             => 'Error "https://h.test/@user/x" and https://h.test/y.',
+            'question after an address'           => 'Error "https://h.test/y failed, why?" #5',
+            'mail address'                        => 'Mail to a@b.test failed',
         ] as $name => $message) {
             yield $name => [$message, $message];
         }
@@ -245,7 +259,7 @@ final class SentryFragmentFailureReporterTest extends TestCase
      */
     public static function provideLongMessages(): iterable
     {
-        foreach (['a', '"', '"a', '"a ', '"/a?x=1 ', '"a?x=1" ', '"a?x=1 ', '?', '?a', '?a=', '://', '://a', '"://a', ':', '/', '//a', '//a@', '@', '<', '\'a', 'https://u:p@h.test/x?token=S '] as $unit) {
+        foreach (['a', '"', '"a', '"a ', '"/a?x=1 ', '"a?x=1" ', '"a?x=1 ', '?', '?a', '?a=', '://', '://a', '"://a', ':', '/', '//a', '//a@', '@', '<', '\'a', 'https://u:p@h.test/x?token=S ', ':\\/\\/', ':\\/\\/a', '\\/'] as $unit) {
             foreach (['1', '0'] as $jit) {
                 yield $unit . ' (JIT ' . $jit . ')' => [$unit, $jit];
             }
