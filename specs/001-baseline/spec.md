@@ -51,7 +51,7 @@ As an operator, suppressed fragment failures are reported to Sentry with tags wh
 
 **Acceptance Scenarios**:
 
-1. **Given** Sentry Hub available and enabled, **When** a failure is suppressed, **Then** `captureException` is called with `fragment.failure` / `fragment.suppressed` tags.
+1. **Given** the Sentry service available (hub on 5.x, `Sentry` on 6.x) and enabled, **When** a failure is suppressed, **Then** `captureException` is called with `fragment.failure` / `fragment.suppressed` tags.
 2. **Given** Sentry disabled or missing, **When** a failure is suppressed, **Then** a null reporter no-ops and the parent still succeeds.
 
 ---
@@ -94,13 +94,13 @@ As an integrator, I set `enabled: false` to remove the decorator and restore sto
 
 | ID | Requirement |
 | --- | --- |
-| FR-FK-006 | `FragmentFailureReporterInterface` with Null and Sentry implementations |
+| FR-FK-006 | `FragmentFailureReporterInterface` with Null and Sentry implementations; the Sentry one works with sentry-symfony 5.x and 6.x, and a registered SentryBundle of an unknown version stops the container build |
 
 ### Runtime (FrankenPHP worker)
 
 | ID | Requirement |
 | --- | --- |
-| FR-FK-009 | FrankenPHP worker-safe with kernel reuse (`FRANKENPHP_RESET_KERNEL` unset/false): no per-request state in shared services; Sentry uses `withScope()` |
+| FR-FK-009 | FrankenPHP worker-safe with kernel reuse (`FRANKENPHP_RESET_KERNEL` unset/false): no per-request state in shared services; Sentry uses `withScope()` (5.x) / `withIsolationScope()` (6.x) |
 
 ---
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nowo\FragmentKitBundle\Tests\Unit;
 
+use Nowo\FragmentKitBundle\DependencyInjection\Compiler\SentryServicePass;
 use Nowo\FragmentKitBundle\DependencyInjection\Compiler\TwigPathsPass;
 use Nowo\FragmentKitBundle\DependencyInjection\FragmentKitExtension;
 use Nowo\FragmentKitBundle\NowoFragmentKitBundle;
@@ -22,20 +23,15 @@ final class NowoFragmentKitBundleTest extends TestCase
         self::assertSame($bundle->getContainerExtension(), $bundle->getContainerExtension());
     }
 
-    public function testBuildRegistersTwigPathsPass(): void
+    public function testBuildRegistersTheCompilerPasses(): void
     {
         $container = new ContainerBuilder();
 
         (new NowoFragmentKitBundle())->build($container);
 
-        $found = false;
-        foreach ($container->getCompilerPassConfig()->getPasses() as $pass) {
-            if ($pass instanceof TwigPathsPass) {
-                $found = true;
-                break;
-            }
-        }
+        $passes = array_map(static fn (object $pass): string => $pass::class, $container->getCompilerPassConfig()->getPasses());
 
-        self::assertTrue($found, 'TwigPathsPass was not registered.');
+        self::assertContains(TwigPathsPass::class, $passes);
+        self::assertContains(SentryServicePass::class, $passes);
     }
 }

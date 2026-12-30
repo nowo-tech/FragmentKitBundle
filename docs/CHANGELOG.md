@@ -31,6 +31,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **sentry-symfony 6.x: fragment failures were not reported**, without any error (every version up to 1.4.1, once
+  sentry-symfony 6.0.0 is installed; 5.x is not affected). sentry-symfony 6 removes `Sentry\State\HubInterface`, so the
+  bundle selected its null reporter. The Sentry reporter now uses the service that is registered: the hub on 5.x,
+  `Sentry\SentryBundle\Sentry` on 6.x (`SentryServicePass`). Tags, extras and level are the same on both.
+
+### Changed
+
+- The container build stops with a clear message when SentryBundle is registered, `sentry.enabled` is true and the bundle
+  does not know its service. No released sentry-symfony 5.x or 6.x causes it. See [UPGRADING](UPGRADING.md#unreleased).
+- CI runs the tests and PHPStan on sentry-symfony 5.0.0, 5.18+ and 6.x.
+
 ## [1.4.1] - 2026-12-13
 
 ### Changed

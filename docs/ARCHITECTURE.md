@@ -74,10 +74,12 @@ Shipped implementations:
 
 | Service | Selected when |
 |---------|---------------|
-| `Nowo\FragmentKitBundle\Sentry\SentryFragmentFailureReporter` | `sentry.enabled: true` and `sentry/sentry-symfony` is installed |
+| `Nowo\FragmentKitBundle\Sentry\SentryFragmentFailureReporter` | `sentry.enabled: true` and SentryBundle (`sentry/sentry-symfony` 5.x or 6.x) is registered |
 | `Nowo\FragmentKitBundle\Null\NullFragmentFailureReporter` | Otherwise (no-op) |
 
-The bundle extension sets the alias `FragmentFailureReporterInterface` to one of them. A host replaces it with its own
+The bundle extension sets the alias `FragmentFailureReporterInterface` by configuration. `SentryServicePass` then gives the
+Sentry reporter the service of the installed version (`Sentry\State\HubInterface` on 5.x, `Sentry\SentryBundle\Sentry` on
+6.x), or selects the null reporter when SentryBundle is not registered. A host replaces it with its own
 alias in `config/services.yaml`. The host's alias wins over the bundle's (covered by
 `ResilientFragmentKernelTest::testHostServicesAliasReplacesTheReporter`):
 

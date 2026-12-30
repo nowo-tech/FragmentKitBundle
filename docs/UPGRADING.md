@@ -48,6 +48,30 @@
 
 ## Unreleased
 
+From **1.4.1**:
+
+```bash
+composer update nowo-tech/fragment-kit-bundle
+```
+
+**On sentry-symfony 5.x**, or without Sentry, there is nothing to do.
+
+**On sentry-symfony 6.x** update as soon as possible: up to 1.4.1 the bundle reported nothing there, with no error. After
+the update, clear the cache of every environment. Suppressed fragment failures arrive in Sentry again, so expect more events.
+If you do not want them, set `nowo_fragment_kit.sentry.enabled: false`.
+
+sentry-symfony 6 collects more data by default than 5.x (user info, headers, cookies, among others). This bundle does not
+change that setting: read "data collection" in the official
+[upgrade guide](https://github.com/getsentry/sentry-symfony/blob/master/UPGRADE-6.0.md) and choose
+`sentry.options.data_collection` for your host application.
+
+**If the container build stops** with "Fragment failures would not reach Sentry", the installed SentryBundle has neither of
+the two services this bundle knows. Install sentry-symfony 5.x or 6.x, select
+[your own reporter](ARCHITECTURE.md#failure-reporter), or set `nowo_fragment_kit.sentry.enabled: false`.
+
+If you call `new SentryFragmentFailureReporter(...)` or define it as a service, nothing changes: the `$hub` argument has the
+same name and position and also accepts `Sentry\SentryBundle\Sentry`.
+
 ## To 1.4.1
 
 From **1.4.0**:

@@ -8,7 +8,6 @@ use Nowo\FragmentKitBundle\Contract\FragmentFailureReporterInterface;
 use Nowo\FragmentKitBundle\HttpKernel\Fragment\ResilientFragmentHandler;
 use Nowo\FragmentKitBundle\Null\NullFragmentFailureReporter;
 use Nowo\FragmentKitBundle\Sentry\SentryFragmentFailureReporter;
-use Sentry\State\HubInterface;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
@@ -51,11 +50,14 @@ final class FragmentKitExtension extends Extension
     }
 
     /**
+     * Selects the reporter by configuration; {@see Compiler\SentryServicePass} gives the Sentry one its service, or selects the
+     * null reporter when there is none.
+     *
      * @param array{enabled: bool, level: string} $sentryConfig
      */
     private function registerFailureReporter(ContainerBuilder $container, array $sentryConfig): void
     {
-        if ($sentryConfig['enabled'] && interface_exists(HubInterface::class)) {
+        if ($sentryConfig['enabled']) {
             $container->setAlias(
                 FragmentFailureReporterInterface::class,
                 SentryFragmentFailureReporter::class,

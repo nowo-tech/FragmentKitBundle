@@ -76,10 +76,11 @@ Prefer the upgrade-safe path: point `nowo_fragment_kit.fallback.template` at you
 
 ## Sentry
 
-Requires `sentry/sentry-symfony`. Events are tagged with:
+Requires `sentry/sentry-symfony` 5.x or 6.x, with SentryBundle registered. Events are tagged with:
 
 - `fragment.failure=true`
 - `fragment.suppressed=true`
+- `fragment.status_code` (HTTP status of the failure)
 
 ```bash
 composer require sentry/sentry-symfony
