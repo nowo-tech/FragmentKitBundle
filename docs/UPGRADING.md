@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+- [To 1.4.2](#to-142)
 - [To 1.4.1](#to-141)
 - [To 1.4.0](#to-140)
 - [To 1.3.4](#to-134)
@@ -47,6 +48,14 @@
   - [After upgrading](#after-upgrading-1)
 
 ## Unreleased
+
+## To 1.4.2
+
+From **1.4.1**:
+
+```bash
+composer update nowo-tech/fragment-kit-bundle
+```
 
 From **1.4.1**:
 

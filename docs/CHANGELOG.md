@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## Table of contents
 
 - [[Unreleased]](#unreleased)
+- [[1.4.2] - 2026-12-30](#142---2026-12-30)
 - [[1.4.1] - 2026-12-13](#141---2026-12-13)
 - [[1.4.0] - 2026-11-13](#140---2026-11-13)
 - [[1.3.4] - 2026-11-12](#134---2026-11-12)
@@ -31,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-30
+
 ### Fixed
 
 - **sentry-symfony 6.x: fragment failures were not reported**, without any error (every version up to 1.4.1, once
@@ -43,10 +46,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Sentry reports: the extras `fragment.parent_uri` and `fragment.uri` contain the address without its query, and addresses
   in the exception messages are shortened in the same way. Searches, alerts and rules that use the old text may need a
-  change: see [UPGRADING](UPGRADING.md#unreleased).
+  change: see [UPGRADING](UPGRADING.md#to-142).
 - The container build stops with a clear message when SentryBundle is registered, `sentry.enabled` is true and the bundle
-  does not know its service. No released sentry-symfony 5.x or 6.x causes it. See [UPGRADING](UPGRADING.md#unreleased).
+  does not know its service. No released sentry-symfony 5.x or 6.x causes it. See [UPGRADING](UPGRADING.md#to-142).
 - CI runs the tests and PHPStan on sentry-symfony 5.0.0, 5.18+ and 6.x.
+
+[1.4.2]: https://github.com/nowo-tech/FragmentKitBundle/releases/tag/v1.4.2
 
 ## [1.4.1] - 2026-12-13
 
