@@ -63,4 +63,5 @@ When SentryBundle is not registered or `sentry.enabled` is false, a null reporte
 
 When SentryBundle is registered but its version is unknown to this bundle (neither `Sentry\State\HubInterface` nor
 `Sentry\SentryBundle\Sentry` is a service), the container build stops instead of losing the reports silently. Setting
-`sentry.enabled: false` or [your own reporter](ARCHITECTURE.md#failure-reporter) avoids the check.
+`sentry.enabled: false` or [your own reporter](ARCHITECTURE.md#failure-reporter) avoids the check. When `sentry.enabled` is an
+environment variable (`%env(bool:…)%`), the check always applies, because its value is not known during the build.

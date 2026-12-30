@@ -79,7 +79,8 @@ Shipped implementations:
 
 The bundle extension sets the alias `FragmentFailureReporterInterface` by configuration. `SentryServicePass` then gives the
 Sentry reporter the service of the installed version (`Sentry\State\HubInterface` on 5.x, `Sentry\SentryBundle\Sentry` on
-6.x), or selects the null reporter when SentryBundle is not registered. A host replaces it with its own
+6.x), or selects the null reporter when SentryBundle is not registered. If the host defines the Sentry reporter itself, the
+hub it chooses is kept. A host replaces it with its own
 alias in `config/services.yaml`. The host's alias wins over the bundle's (covered by
 `ResilientFragmentKernelTest::testHostServicesAliasReplacesTheReporter`):
 
