@@ -198,24 +198,25 @@ final class SentryServicePassTest extends TestCase
             }, $expected];
         };
         $cases = [
-            'class parameter'                            => [(new Definition())->setAbstract(true), self::hostDefinition()->setClass('%app.class%')->setAutowired(true), 'default'],
-            'class parameter in the parent'              => [self::hostDefinition()->setClass('%app.class%')->setAutowired(true), $child(), 'default'],
-            'explicit class, hub of the parent by name'  => [self::hostDefinition()->setArgument('$hub', $hub), $child()->setClass($class)->setAutowired(true), 'app.hub'],
-            'explicit class, hub of the parent by index' => [new Definition($class, [$hub, ['enabled' => true, 'level' => 'error']]), $child()->setClass($class)->setAutowired(true), 'app.hub'],
-            'hub of a parent without a class'            => [(new Definition())->setAbstract(true)->setArguments([$hub, ['enabled' => true, 'level' => 'error']]), $child()->setClass($class)->setAutowired(true), 'app.hub'],
-            'hub replaced by the child'                  => [new Definition($class, [new Reference('app.other_hub'), ['enabled' => true, 'level' => 'error']]), $child()->setClass($class)->replaceArgument(0, $hub), 'app.hub'],
-            'binding of the parent'                      => [self::hostDefinition()->setBindings([HubInterface::class => $hub]), $child()->setClass($class)->setAutowired(true), 'app.hub'],
-            'binding of the child by type'               => [self::hostDefinition()->setAutowired(true), $child()->setClass($class)->setBindings([HubInterface::class => $hub]), 'app.hub'],
-            'binding of the child by name'               => [self::hostDefinition()->setAutowired(true), $child()->setClass($class)->setBindings(['$hub' => $hub]), 'app.hub'],
-            'binding of both'                            => [self::hostDefinition()->setBindings([HubInterface::class => new Reference('app.other_hub')]), $child()->setBindings([HubInterface::class => $hub]), 'app.hub'],
-            'nobody chooses'                             => [self::hostDefinition()->setAutowired(true), $child()->setClass($class), 'default'],
-            'argument by type'                           => [(new Definition())->setAbstract(true), self::hostDefinition()->setArgument(HubInterface::class, $hub), 'app.hub'],
-            'argument by type in the parent'             => [self::hostDefinition()->setArgument(HubInterface::class, $hub), $child()->setAutowired(true), 'app.hub'],
-            'argument by type in the child'              => [self::hostDefinition()->setAutowired(true), $child()->setArgument(HubInterface::class, $hub), 'app.hub'],
-            'argument by type, the hub itself'           => [(new Definition())->setAbstract(true), self::hostDefinition()->setArgument(HubInterface::class, new Reference(HubInterface::class)), 'default'],
-            'optional hub of a parent without a class'   => [(new Definition())->setAbstract(true)->setArguments([new Reference(HubInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE), ['enabled' => true, 'level' => 'error']]), $child()->setClass($class), 'default'],
-            'optional hub in a binding'                  => [(new Definition())->setAbstract(true), self::hostDefinition()->setBindings([HubInterface::class => new Reference(HubInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE)]), 'default'],
-            'empty argument'                             => [(new Definition())->setAbstract(true), (new Definition($class, ['', ['enabled' => true, 'level' => 'error']]))->setAutowired(true), 'default'],
+            'class parameter'                               => [(new Definition())->setAbstract(true), self::hostDefinition()->setClass('%app.class%')->setAutowired(true), 'default'],
+            'class parameter in the parent'                 => [self::hostDefinition()->setClass('%app.class%')->setAutowired(true), $child(), 'default'],
+            'explicit class, hub of the parent by name'     => [self::hostDefinition()->setArgument('$hub', $hub), $child()->setClass($class)->setAutowired(true), 'app.hub'],
+            'explicit class, hub of the parent by index'    => [new Definition($class, [$hub, ['enabled' => true, 'level' => 'error']]), $child()->setClass($class)->setAutowired(true), 'app.hub'],
+            'hub of a parent without a class'               => [(new Definition())->setAbstract(true)->setArguments([$hub, ['enabled' => true, 'level' => 'error']]), $child()->setClass($class)->setAutowired(true), 'app.hub'],
+            'hub replaced by the child'                     => [new Definition($class, [new Reference('app.other_hub'), ['enabled' => true, 'level' => 'error']]), $child()->setClass($class)->replaceArgument(0, $hub), 'app.hub'],
+            'hub replaced by the child with the hub of 5.x' => [new Definition($class, [new Reference('app.other_hub'), ['enabled' => true, 'level' => 'error']]), $child()->setClass($class)->replaceArgument(0, new Reference(HubInterface::class)), 'default'],
+            'binding of the parent'                         => [self::hostDefinition()->setBindings([HubInterface::class => $hub]), $child()->setClass($class)->setAutowired(true), 'app.hub'],
+            'binding of the child by type'                  => [self::hostDefinition()->setAutowired(true), $child()->setClass($class)->setBindings([HubInterface::class => $hub]), 'app.hub'],
+            'binding of the child by name'                  => [self::hostDefinition()->setAutowired(true), $child()->setClass($class)->setBindings(['$hub' => $hub]), 'app.hub'],
+            'binding of both'                               => [self::hostDefinition()->setBindings([HubInterface::class => new Reference('app.other_hub')]), $child()->setBindings([HubInterface::class => $hub]), 'app.hub'],
+            'nobody chooses'                                => [self::hostDefinition()->setAutowired(true), $child()->setClass($class), 'default'],
+            'argument by type'                              => [(new Definition())->setAbstract(true), self::hostDefinition()->setArgument(HubInterface::class, $hub), 'app.hub'],
+            'argument by type in the parent'                => [self::hostDefinition()->setArgument(HubInterface::class, $hub), $child()->setAutowired(true), 'app.hub'],
+            'argument by type in the child'                 => [self::hostDefinition()->setAutowired(true), $child()->setArgument(HubInterface::class, $hub), 'app.hub'],
+            'argument by type, the hub itself'              => [(new Definition())->setAbstract(true), self::hostDefinition()->setArgument(HubInterface::class, new Reference(HubInterface::class)), 'default'],
+            'optional hub of a parent without a class'      => [(new Definition())->setAbstract(true)->setArguments([new Reference(HubInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE), ['enabled' => true, 'level' => 'error']]), $child()->setClass($class), 'default'],
+            'optional hub in a binding'                     => [(new Definition())->setAbstract(true), self::hostDefinition()->setBindings([HubInterface::class => new Reference(HubInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE)]), 'default'],
+            'empty argument'                                => [(new Definition())->setAbstract(true), (new Definition($class, ['', ['enabled' => true, 'level' => 'error']]))->setAutowired(true), 'default'],
         ];
         foreach ($cases as $name => [$parent, $reporter, $expected]) {
             foreach ($both($parent, $reporter, $expected) as $order => $case) {
@@ -274,6 +275,41 @@ final class SentryServicePassTest extends TestCase
         yield 'autowired' => [static fn (Definition $definition): Definition => $definition->setAutowired(true)];
         yield 'optional argument' => [static fn (Definition $definition): Definition => $definition->setArgument('$hub', $optional)];
         yield 'optional binding' => [static fn (Definition $definition): Definition => $definition->setBindings([HubInterface::class => $optional])];
+    }
+
+    /**
+     * The aliases exist already, the services behind them do not.
+     */
+    #[DataProvider('provideContainersForLateServices')]
+    public function testServicesOfALaterPassAreAllowed(?string $service, bool $sentryBundle): void
+    {
+        $container = $this->container(service: $service, sentryBundle: $sentryBundle);
+        $container->setAlias(FragmentFailureReporterInterface::class, 'app.late_reporter');
+        (new SentryServicePass())->process($container);
+
+        self::assertSame('app.late_reporter', $this->selected($container));
+    }
+
+    /**
+     * @return iterable<string, array{?string, bool}>
+     */
+    public static function provideContainersForLateServices(): iterable
+    {
+        yield 'without SentryBundle' => [null, false];
+        yield 'SentryBundle 5.x' => [HubInterface::class, true];
+        yield 'SentryBundle 6.x' => [Sentry::class, true];
+        yield 'SentryBundle of an unknown version' => [null, true];
+    }
+
+    public function testAParentOfALaterPassIsAllowed(): void
+    {
+        $container = $this->container(service: HubInterface::class);
+        $container->setAlias('app.late_parent', 'app.late_target');
+        $child = (new ChildDefinition('app.late_parent'))->setClass(SentryFragmentFailureReporter::class);
+        $container->setDefinition('app.child', $child);
+        (new SentryServicePass())->process($container);
+
+        self::assertEquals(new Reference(HubInterface::class), $this->boundHub($child));
     }
 
     public function testATemplateOfTheHostDoesNotStopTheBuild(): void

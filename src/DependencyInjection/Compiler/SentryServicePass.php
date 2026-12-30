@@ -18,6 +18,7 @@ use Symfony\Component\DependencyInjection\Compiler\AbstractRecursivePass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Exception\ParameterNotFoundException;
+use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Symfony\Component\DependencyInjection\Reference;
 
 use function array_key_exists;
@@ -64,7 +65,7 @@ final class SentryServicePass extends AbstractRecursivePass
         // @igor-ignore - Compile-time collection; the pass never runs at request time
         $this->reporters = [];
 
-        if ($this->isReportingEnabled($container)) {
+        if ($withoutHub !== [] && $this->isReportingEnabled($container)) {
             $this->handleMissingService($container, $withoutHub);
         }
     }
@@ -74,8 +75,8 @@ final class SentryServicePass extends AbstractRecursivePass
      */
     protected function processValue(mixed $value, bool $isRoot = false): mixed
     {
-        if ($value instanceof Definition) {
-            $lineage = $this->lineage($value);
+        if ($value instanceof Definition && $this->container instanceof ContainerBuilder) {
+            $lineage = $this->lineage($this->container, $value);
             if ($this->isReporter($lineage, $isRoot ? (string) $this->currentId : null)) {
                 // @igor-ignore - Compile-time collection; the pass never runs at request time
                 $this->reporters[] = $lineage;
@@ -108,15 +109,15 @@ final class SentryServicePass extends AbstractRecursivePass
     }
 
     /**
-     * @param list<Definition> $withoutHub reporters that have no hub because there is no Sentry service
+     * @param non-empty-list<Definition> $withoutHub reporters that have no hub because there is no Sentry service
      */
     private function handleMissingService(ContainerBuilder $container, array $withoutHub): void
     {
-        $selected = $container->findDefinition(FragmentFailureReporterInterface::class);
-        $default  = $container->hasDefinition(SentryFragmentFailureReporter::class) ? $container->getDefinition(SentryFragmentFailureReporter::class) : null;
+        $selected = $this->definition($container, FragmentFailureReporterInterface::class);
+        $default  = $this->definition($container, SentryFragmentFailureReporter::class);
 
         if (!$container->hasExtension('sentry')) {
-            if ($selected === $default && in_array($default, $withoutHub, true)) {
+            if ($default instanceof Definition && $selected === $default && in_array($default, $withoutHub, true)) {
                 $container->setAlias(FragmentFailureReporterInterface::class, NullFragmentFailureReporter::class);
             }
 
@@ -134,19 +135,33 @@ final class SentryServicePass extends AbstractRecursivePass
     }
 
     /**
+     * The definition behind an id. Null when it does not exist yet: a later pass may add it, also when an alias to it exists.
+     */
+    private function definition(ContainerBuilder $container, string $id): ?Definition
+    {
+        try {
+            return $container->findDefinition($id);
+        } catch (ServiceNotFoundException) {
+            return null;
+        }
+    }
+
+    /**
      * The definition and copies of its parents, nearest first. Copies, because the parents may be wired before the child:
      * what counts is what the host wrote.
      *
      * @return non-empty-list<Definition>
      */
-    private function lineage(Definition $definition): array
+    private function lineage(ContainerBuilder $container, Definition $definition): array
     {
         $lineage = [$definition];
         $seen    = [];
-        while ($definition instanceof ChildDefinition && !isset($seen[$definition->getParent()]) && $this->container?->has($definition->getParent())) {
+        while ($definition instanceof ChildDefinition && !isset($seen[$definition->getParent()])) {
             $seen[$definition->getParent()] = true;
-            $definition                     = $this->container->findDefinition($definition->getParent());
-            $lineage[]                      = clone $definition;
+            $definition                     = $this->definition($container, $definition->getParent());
+            if ($definition instanceof Definition) {
+                $lineage[] = clone $definition;
+            }
         }
 
         return $lineage;
