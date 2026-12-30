@@ -8,9 +8,15 @@ parameters:
         - src
         - tests
     excludePaths:
-        - demo/*
+        analyseAndScan:
+            - demo/*
+        # Stand-ins for the Sentry SDK generation that is not installed (scanned, see phpstan-sentry-sdk.php).
+        analyse:
+            - tests/Support/Sdk5/*
+            - tests/Support/Sdk6/*
     ignoreErrors: []
 
 includes:
+  - tests/Support/phpstan-sentry-sdk.php
   - vendor/nowo-tech/phpstan-frankenphp/ruleset-classic.neon
   - vendor/nowo-tech/phpstan-frankenphp/ruleset-worker.neon

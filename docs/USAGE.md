@@ -7,6 +7,7 @@
   - [Example custom fallback](#example-custom-fallback)
 - [Overriding the default Twig template (REQ-TWIG-001)](#overriding-the-default-twig-template-req-twig-001)
 - [Sentry](#sentry)
+  - [Addresses in the reports](#addresses-in-the-reports)
 - [FrankenPHP worker](#frankenphp-worker)
 - [Demo](#demo)
 
@@ -76,14 +77,37 @@ Prefer the upgrade-safe path: point `nowo_fragment_kit.fallback.template` at you
 
 ## Sentry
 
-Requires `sentry/sentry-symfony`. Events are tagged with:
+Requires `sentry/sentry-symfony` 5.x or 6.x, with SentryBundle registered. Events are tagged with:
 
 - `fragment.failure=true`
 - `fragment.suppressed=true`
+- `fragment.status_code` (HTTP status of the failure)
 
 ```bash
 composer require sentry/sentry-symfony
 ```
+
+### Addresses in the reports
+
+The extras `fragment.parent_uri` and `fragment.uri` contain the address without query, credentials and `#` part. In exception
+messages the bundle removes:
+
+- the query of an address: up to the closing quote when the address is in quotes, or else up to the next space or quote.
+  Without a scheme (`/orders?token=…`) only a `?` followed by a name and `=` counts as a query;
+- the credentials of an address (`https://user:password@…`).
+
+These forms are not recognised, so a secret in them stays:
+
+- a secret inside a path (`/reset/TOKEN`) and an encoded address (`/x%3Ftoken=…`);
+- a password with a raw `/`, `?` or `#` (`https://user:pa/ss@…`), which is not a valid address;
+- without a scheme, a query whose first name has a character other than letters, digits and `_ . % [ ] & -`
+  (`/x?a/b=1&token=…`);
+- the rest of a query after a raw quote, unless a letter, a digit, `_`, `&` or `%` follows the quote (`?q="a"+b&token=…`);
+- outside quotes, the rest of a query after a raw space;
+- without a scheme, a `#` part (`/x#token=…`) and credentials after escaped slashes (`\/\/user:password@…`).
+
+Other parts of the event come from the Sentry SDK, not from this bundle, and can
+contain the full address: request data, breadcrumbs and stack trace arguments. Use the SDK options for them.
 
 ## FrankenPHP worker
 

@@ -2,7 +2,7 @@
 
 **Spec**: [`spec.md`](spec.md)  
 **Last audited**: 2026-10-20  
-**Production units**: 13 (every file tracked under `src/`; audit: `git ls-files src | wc -l`)
+**Production units**: 14 (every file tracked under `src/`; audit: `git ls-files src | wc -l`)
 
 The Flex recipe under `.symfony/recipe/` ships outside `src/`; it is documented in the [Flex recipe](#flex-recipe-outside-src-not-counted) section and not counted. Tests and demos are out of scope.
 
@@ -14,6 +14,7 @@ The Flex recipe under `.symfony/recipe/` ships outside `src/`; it is documented 
 | `src/DependencyInjection/Configuration.php` | Bundle, configuration and Twig namespace | FR-FK-001 |
 | `src/DependencyInjection/FragmentKitExtension.php` | Bundle, configuration and Twig namespace | FR-FK-001, FR-FK-006, FR-FK-007 |
 | `src/DependencyInjection/Compiler/TwigPathsPass.php` | Bundle, configuration and Twig namespace | FR-FK-008 |
+| `src/DependencyInjection/Compiler/SentryServicePass.php` | Reporting | FR-FK-006 |
 
 ## HTTP kernel
 
@@ -53,13 +54,13 @@ The Flex recipe under `.symfony/recipe/` ships outside `src/`; it is documented 
 
 | Category | Files | Mapped |
 | --- | ---: | ---: |
-| Bundle / DI | 4 | 4 |
+| Bundle / DI | 5 | 5 |
 | HTTP kernel | 1 | 1 |
 | Model | 1 | 1 |
 | Services | 2 | 2 |
 | Reporting | 3 | 3 |
 | Resources (config + view) | 2 | 2 |
-| **Total production files (`git ls-files src`)** | **13** | **13** |
+| **Total production files (`git ls-files src`)** | **14** | **14** |
 
 ## Flex recipe (outside `src/`, not counted)
 

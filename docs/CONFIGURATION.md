@@ -25,7 +25,7 @@ nowo_fragment_kit:
 |-----|------|---------|-------------|
 | `enabled` | bool | `true` | When `false`, the `fragment.handler` decorator is not registered |
 | `fallback.template` | string\|null | `@NowoFragmentKitBundle/fragment_failure.html.twig` | Twig template rendered on suppressed failure; `null` → empty string |
-| `sentry.enabled` | bool | `true` | Report suppressed failures when `sentry/sentry-symfony` is installed |
+| `sentry.enabled` | bool | `true` | Report suppressed failures when `sentry/sentry-symfony` (5.x or 6.x) is installed |
 | `sentry.level` | enum | `warning` | Sentry event level: `debug`, `info`, `warning`, `error`, `fatal` |
 
 ## Disable resilience
@@ -59,4 +59,9 @@ nowo_fragment_kit:
     enabled: false
 ```
 
-When Sentry is not installed or `sentry.enabled` is false, a null reporter is used (no-op).
+When SentryBundle is not registered or `sentry.enabled` is false, a null reporter is used (no-op).
+
+When SentryBundle is registered but its version is unknown to this bundle (neither `Sentry\State\HubInterface` nor
+`Sentry\SentryBundle\Sentry` is a service), the container build stops instead of losing the reports silently. Setting
+`sentry.enabled: false` or [your own reporter](ARCHITECTURE.md#failure-reporter) avoids the check. When `sentry.enabled` is an
+environment variable (`%env(bool:…)%`), the check always applies, because its value is not known during the build.

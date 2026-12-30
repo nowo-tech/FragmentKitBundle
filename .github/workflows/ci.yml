@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main, master]
 
+# Every job only reads the repository; the token of the Igor job avoids the API rate limit of setup-php.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -151,6 +155,29 @@ jobs:
 
       - if: env.HEAVY == 'true' && (matrix.php == '8.2' && matrix.symfony == '7.4')
         run: composer test-coverage
+
+  # Both supported Sentry generations, on every PR: a deps-only PR (light mode) is where a new Sentry version arrives.
+  sentry-sdk:
+    name: Sentry SDK - sentry-symfony ${{ matrix.sentry }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sentry: ['5.0.0', '^5.18', '^6.0']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+          tools: composer:v2
+      - name: Install dependencies with sentry-symfony ${{ matrix.sentry }}
+        run: |
+          composer require --dev "sentry/sentry-symfony:${{ matrix.sentry }}" --no-interaction --no-update
+          composer update "sentry/*" --with-all-dependencies --no-interaction --prefer-dist --no-progress
+          composer show "sentry/*"
+      - run: composer test -- --no-coverage
+      - run: composer phpstan
 
   cs-check:
     runs-on: ubuntu-latest

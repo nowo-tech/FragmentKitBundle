@@ -50,7 +50,7 @@ This bundle keeps no state, so it is correct in both.
 | Resources (files, sockets, cURL) held open | ✅ | None (`TwigPathsPass` only calls `is_dir()` at compile time) |
 | Memory growth across requests | ✅ | No caches or accumulating arrays; failure contexts are created per call and not stored |
 | Blocking I/O and timeouts | ✅ N/A | No I/O of its own; Sentry sending is done by the Sentry SDK transport |
-| Third-party static state | ✅ | Sentry scope changes are isolated with `Hub::withScope()` (W-02) |
+| Third-party static state | ✅ | Sentry scope changes are isolated with `Hub::withScope()` (5.x) or `Sentry::withIsolationScope()` (6.x) (W-02) |
 | PHPStan FrankenPHP rulesets | ✅ | `ruleset-classic.neon` + `ruleset-worker.neon` included in `phpstan.neon.dist` |
 
 ## Services reviewed
@@ -60,7 +60,7 @@ This bundle keeps no state, so it is correct in both.
 | `Nowo\FragmentKitBundle\HttpKernel\Fragment\ResilientFragmentHandler` (decorates `fragment.handler`) | yes | none of its own (`readonly` collaborators); inherited parent state unused (W-01) | ✅ | ✅ |
 | `Nowo\FragmentKitBundle\Service\FragmentFailureContextFactory` | yes | none (`final readonly`, holds `RequestStack` only) | ✅ | ✅ |
 | `Nowo\FragmentKitBundle\Service\FragmentFailureRenderer` | yes | none (`final readonly`, Twig env + template name) | ✅ | ✅ |
-| `Nowo\FragmentKitBundle\Sentry\SentryFragmentFailureReporter` | yes | none (`final readonly`, nullable Hub + config array) | ✅ | ✅ |
+| `Nowo\FragmentKitBundle\Sentry\SentryFragmentFailureReporter` | yes | none (`final readonly`, nullable Sentry service + config array) | ✅ | ✅ |
 | `Nowo\FragmentKitBundle\Null\NullFragmentFailureReporter` | yes | none (`final readonly`) | ✅ | ✅ |
 
 `FragmentFailureContext` (`src/Model/FragmentFailureContext.php`) is a `final readonly` value object created per failure. It is excluded from the service resource loader (not a container service).
@@ -75,9 +75,9 @@ This bundle keeps no state, so it is correct in both.
 
 ### W-02 — Sentry tags and extras are set inside an isolated scope (Info)
 
-- **Where:** `src/Sentry/SentryFragmentFailureReporter.php` uses `$this->hub->withScope(...)`.
-- **Worker impact:** the Sentry Hub is a long-lived shared object when the kernel is reused. `withScope()` pushes a temporary scope and pops it in a `finally` block, so the `fragment.*` tags, the parent URI and the route never stick to later events or later requests. This is the correct pattern.
-- **Recommendation:** keep using `withScope()`; do not switch to `configureScope()`, which would make the tags persist on the shared Hub.
+- **Where:** `src/Sentry/SentryFragmentFailureReporter.php` uses `withScope(...)` on sentry-symfony 5.x and `withIsolationScope(...)` on 6.x.
+- **Worker impact:** the Sentry service is a long-lived shared object when the kernel is reused. Both methods use a temporary scope and restore the previous one in a `finally` block, so the `fragment.*` tags, the parent URI and the route never stick to later events or later requests. This is the correct pattern. Covered on both versions by `SentryReportKernelTest::testNothingOfAFailureStaysForLaterEvents` (one kernel, no services reset).
+- **Recommendation:** keep using `withScope()` / `withIsolationScope()` and never store the scope; do not switch to `configureScope()` / `configureIsolationScope()`, which would make the tags persist.
 
 No other findings. The fallback path builds a new context and renders a template per failure; nothing survives the request.
 
@@ -102,7 +102,7 @@ command); otherwise the identity map serves stale rows across requests (REQ-RUNT
 
 - No special configuration or reset hook is needed for `FRANKENPHP_RESET_KERNEL` unset/`0`.
 - A custom fallback template (`nowo_fragment_kit.fallback.template`) receives the current exception, route and parent URI. It must only render them; Twig extensions or globals used by that template must not store them.
-- A custom `FragmentFailureReporterInterface` implementation must stay stateless, or implement `ResetInterface`, and must not buffer contexts (they hold the exception and its trace). Prefer `Hub::withScope()` over `configureScope()` if integrating Sentry yourself.
+- A custom `FragmentFailureReporterInterface` implementation must stay stateless, or implement `ResetInterface`, and must not buffer contexts (they hold the exception and its trace). Prefer `withScope()` (5.x) or `withIsolationScope()` (6.x) over `configureScope()` if integrating Sentry yourself.
 - The demo in `demo/symfony8/` runs FrankenPHP in worker mode (`docker/frankenphp/Caddyfile` has a `worker` block) with kernel reuse (Runtime default).
 
 ## Re-audit triggers
