@@ -252,6 +252,7 @@ with a repository variable of the same name (`gh variable set NOWO_CI_PR_MODE -R
 - The newest PHP × newest Symfony cell of the test matrix (SQLite): `composer validate --strict`, install, `composer
   audit`, the whole PHPUnit suite.
 - PHPStan, Code Style Check, Dependency floor (where the repo has it), Git history and the semantic PR title.
+- Sentry SDK (sentry-symfony 5.0.0, ^5.18 and ^6.0): tests and PHPStan. A new Sentry version arrives in a deps-only PR.
 
 Skipped or reduced in light mode in this repo: Code Coverage, Igor and the other PHP x Symfony cells (echo step only).
 
