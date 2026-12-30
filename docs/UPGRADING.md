@@ -80,6 +80,8 @@ the two services this bundle knows. Install sentry-symfony 5.x or 6.x, select
 
 If you call `new SentryFragmentFailureReporter(...)` or define it as a service, nothing changes: the `$hub` argument has the
 same name and position and also accepts `Sentry\SentryBundle\Sentry`.
+One rare exception on 5.x: when a compiler pass of your application with a priority lower than -64 registers that reporter with
+autowiring and without `$hub`, set `$hub` in the pass; otherwise it receives none and reports nothing.
 
 ## To 1.4.1
 

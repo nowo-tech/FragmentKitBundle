@@ -103,7 +103,8 @@ These forms are not recognised, so a secret in them stays:
 - without a scheme, a query whose first name has a character other than letters, digits and `_ . % [ ] & -`
   (`/x?a/b=1&token=…`);
 - the rest of a query after a raw quote, unless a letter, a digit, `_`, `&` or `%` follows the quote (`?q="a"+b&token=…`);
-- outside quotes, the rest of a query after a raw space.
+- outside quotes, the rest of a query after a raw space;
+- without a scheme, a `#` part (`/x#token=…`) and credentials after escaped slashes (`\/\/user:password@…`).
 
 Other parts of the event come from the Sentry SDK, not from this bundle, and can
 contain the full address: request data, breadcrumbs and stack trace arguments. Use the SDK options for them.
