@@ -59,6 +59,21 @@ final class SentryReportKernelTest extends TestCase
         }
     }
 
+    public function testReportedAddressesHaveNoQueryString(): void
+    {
+        $this->boot(new SentryTestKernel('query'));
+        $this->assertPageIsServed('/tolerant?token=s3cret-value');
+
+        foreach ($this->events(2) as $event) {
+            self::assertSame('/tolerant', $event->getExtra()['fragment.parent_uri']);
+            self::assertSame('/_fragment', $event->getExtra()['fragment.uri']);
+            self::assertStringNotContainsString('s3cret-value', (string) json_encode($event->getExtra()));
+            foreach ($event->getExceptions() as $exception) {
+                self::assertStringNotContainsString('s3cret-value', $exception->getValue());
+            }
+        }
+    }
+
     public function testConfiguredLevelIsSent(): void
     {
         $this->boot(new SentryTestKernel('level', ['level' => 'error']));
@@ -136,11 +151,11 @@ final class SentryReportKernelTest extends TestCase
         $kernel->boot();
     }
 
-    private function assertPageIsServed(): void
+    private function assertPageIsServed(string $uri = '/tolerant'): void
     {
         $httpKernel = $this->service('http_kernel');
         self::assertInstanceOf(HttpKernel::class, $httpKernel);
-        $request  = Request::create('/tolerant');
+        $request  = Request::create($uri);
         $response = $httpKernel->handle($request, HttpKernelInterface::MAIN_REQUEST, false);
         $httpKernel->terminate($request, $response);
 

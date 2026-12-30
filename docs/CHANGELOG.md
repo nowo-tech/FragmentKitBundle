@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Sentry reports identify the page and the fragment by path only (`fragment.parent_uri`, `fragment.uri` and exception
+  messages).
 - The container build stops with a clear message when SentryBundle is registered, `sentry.enabled` is true and the bundle
   does not know its service. No released sentry-symfony 5.x or 6.x causes it. See [UPGRADING](UPGRADING.md#unreleased).
 - CI runs the tests and PHPStan on sentry-symfony 5.0.0, 5.18+ and 6.x.

@@ -6,6 +6,7 @@ namespace Nowo\FragmentKitBundle\Sentry;
 
 use Nowo\FragmentKitBundle\Contract\FragmentFailureReporterInterface;
 use Nowo\FragmentKitBundle\Model\FragmentFailureContext;
+use Sentry\Event;
 use Sentry\SentryBundle\Sentry;
 use Sentry\Severity;
 use Sentry\State\HubInterface;
@@ -19,6 +20,9 @@ use Sentry\State\HubInterface;
  * Uses {@see HubInterface::withScope()} / {@see Sentry::withIsolationScope()} so tags/extras do not leak across requests when
  * the kernel is reused (FrankenPHP worker, `FRANKENPHP_RESET_KERNEL` unset/false). Only the shared service is kept, never a
  * scope.
+ *
+ * Addresses are sent as paths, without query string, credentials or `#` part. This includes the ones that Symfony puts in
+ * exception messages.
  */
 final readonly class SentryFragmentFailureReporter implements FragmentFailureReporterInterface
 {
@@ -46,6 +50,13 @@ final readonly class SentryFragmentFailureReporter implements FragmentFailureRep
         // @igor-ignore - Cache callback; captured vars are per-call arguments only
         $capture = static function ($scope) use ($context, $severity, $hub): void {
             $scope->setLevel($severity);
+            $scope->addEventProcessor(static function (Event $event): Event {
+                foreach ($event->getExceptions() as $exception) {
+                    $exception->setValue(self::withoutQueryStrings($exception->getValue()));
+                }
+
+                return $event;
+            });
             $scope->setTag('fragment.failure', 'true');
             $scope->setTag('fragment.status_code', (string) $context->statusCode);
             $scope->setTag('fragment.suppressed', 'true');
@@ -59,11 +70,11 @@ final readonly class SentryFragmentFailureReporter implements FragmentFailureRep
             }
 
             if ($context->parentUri !== null) {
-                $scope->setExtra('fragment.parent_uri', $context->parentUri);
+                $scope->setExtra('fragment.parent_uri', self::address($context->parentUri));
             }
 
             if ($context->fragmentUri !== null) {
-                $scope->setExtra('fragment.uri', $context->fragmentUri);
+                $scope->setExtra('fragment.uri', self::address($context->fragmentUri));
             }
 
             if ($context->controller !== null) {
@@ -80,6 +91,19 @@ final readonly class SentryFragmentFailureReporter implements FragmentFailureRep
         }
 
         $hub->withIsolationScope($capture);
+    }
+
+    private static function address(string $uri): string
+    {
+        return (string) preg_replace(['~[?#].*~s', '~^((?:[a-z][a-z0-9+.\-]*:)?//)[^/]*@~i'], ['', '$1'], $uri);
+    }
+
+    /**
+     * Removes the query string of every quoted address (`"https://…?…"`, `"GET https://…?…"`, `"/…?…"`) in a message.
+     */
+    private static function withoutQueryStrings(string $message): string
+    {
+        return (string) preg_replace('~("(?:[A-Z]+ )?(?:[a-z][a-z0-9+.\-]*:/)?/[^"?#\s]*)[?#][^"]*"~i', '$1"', $message);
     }
 
     private function resolveSeverity(string $level): Severity
