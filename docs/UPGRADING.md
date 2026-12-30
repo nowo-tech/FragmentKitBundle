@@ -54,7 +54,8 @@ From **1.4.1**:
 composer update nowo-tech/fragment-kit-bundle
 ```
 
-**On sentry-symfony 5.x**, or without Sentry, there is nothing to do.
+**Without Sentry** there is nothing to do. **On sentry-symfony 5.x** read "Shorter addresses in Sentry" below; reporter
+definitions of your application keep the hub they choose.
 
 **On sentry-symfony 6.x** update as soon as possible: up to 1.4.1 the bundle reported nothing there, with no error. After
 the update, clear the cache of every environment. Suppressed fragment failures arrive in Sentry again, so expect more events.
@@ -64,6 +65,14 @@ sentry-symfony 6 collects more data by default than 5.x (user info, headers, coo
 change that setting: read "data collection" in the official
 [upgrade guide](https://github.com/getsentry/sentry-symfony/blob/master/UPGRADE-6.0.md) and choose
 `sentry.options.data_collection` for your host application.
+
+**Shorter addresses in Sentry** (5.x and 6.x): the extras `fragment.parent_uri` and `fragment.uri`, and the addresses inside
+the exception messages of these reports, no longer have a query, credentials or a `#` part
+([details](USAGE.md#addresses-in-the-reports)). Issue titles can change. Check what you configured with the old text:
+
+- saved searches and alerts that look for a query parameter in these extras or in the message;
+- fingerprint rules and inbound filters that match the message. Issues that such a rule groups can appear as new ones;
+- `before_send` callbacks that read the query from these extras or from the message. Read it from the request instead.
 
 **If the container build stops** with "Fragment failures would not reach Sentry", the installed SentryBundle has neither of
 the two services this bundle knows. Install sentry-symfony 5.x or 6.x, select

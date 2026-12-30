@@ -19,6 +19,8 @@ use Sentry\ExceptionDataBag;
 use Sentry\SentryBundle\Sentry;
 use Sentry\State\HubInterface;
 
+use function strlen;
+
 /**
  * Both Sentry services on either installed SDK. Separate processes: the stand-in of the other generation must not reach the
  * kernel tests.
@@ -93,7 +95,7 @@ final class SentryFragmentFailureReporterTest extends TestCase
     }
 
     #[DataProvider('provideMessages')]
-    public function testAddressesInExceptionMessagesHaveNoQueryString(string $message, string $expected): void
+    public function testAddressesInExceptionMessagesAreCleaned(string $message, string $expected): void
     {
         $exception = new RuntimeException($message);
         foreach (self::provideServices() as [$class, $method]) {
@@ -108,6 +110,45 @@ final class SentryFragmentFailureReporterTest extends TestCase
             $this->assertSame($expected, $event->getExceptions()[0]->getValue());
         }
         $this->assertSame($message, $exception->getMessage());
+    }
+
+    public function testAMessageThatCannotBeCleanedIsReplaced(): void
+    {
+        $exception = new RuntimeException('Error "https://h.test/x?token=S"');
+        $scope     = new RecordingScope();
+        $reporter  = new SentryFragmentFailureReporter($this->capturing(HubInterface::class, 'withScope', $scope, $exception), ['enabled' => true, 'level' => 'error']);
+        $reporter->report(new FragmentFailureContext($exception, 500));
+        $event = Event::createEvent();
+        $event->setExceptions([new ExceptionDataBag($exception)]);
+        ini_set('pcre.jit', '0');
+        ini_set('pcre.backtrack_limit', '1');
+        $scope->processors[0]($event);
+
+        $this->assertSame('[message removed: its addresses could not be cleaned]', $event->getExceptions()[0]->getValue());
+    }
+
+    /**
+     * The time must grow with the length only: with a quadratic pattern each of these takes minutes.
+     */
+    #[DataProvider('provideLongMessages')]
+    public function testLongMessagesAreCleanedInLinearTime(string $unit, string $jit): void
+    {
+        ini_set('pcre.jit', $jit);
+        $exception = new RuntimeException(str_repeat($unit, intdiv(5_000_000, strlen($unit))) . ' https://u:p@h.test/x?token=S');
+        $scope     = new RecordingScope();
+        $reporter  = new SentryFragmentFailureReporter($this->capturing(HubInterface::class, 'withScope', $scope, $exception), ['enabled' => true, 'level' => 'error']);
+        $reporter->report(new FragmentFailureContext($exception, 500));
+        $event = Event::createEvent();
+        $event->setExceptions([new ExceptionDataBag($exception)]);
+
+        $start = hrtime(true);
+        $scope->processors[0]($event);
+        $seconds = (hrtime(true) - $start) / 1e9;
+
+        $value = $event->getExceptions()[0]->getValue();
+        $this->assertLessThan(5.0, $seconds);
+        $this->assertStringNotContainsString('token=S', $value);
+        $this->assertStringNotContainsString('u:p@', $value);
     }
 
     #[DataProvider('provideSeverityLevels')]
@@ -155,6 +196,60 @@ final class SentryFragmentFailureReporterTest extends TestCase
         yield 'fragment handler' => ['Error when rendering "https://example.test/page?token=abc" (Status code is 403).', 'Error when rendering "https://example.test/page" (Status code is 403).'];
         yield 'router' => ['No route found for "GET https://example.test/x" (from "https://example.test/page?token=abc&b=1")', 'No route found for "GET https://example.test/x" (from "https://example.test/page")'];
         yield 'path' => ['Failed: "/page?token=abc"', 'Failed: "/page"'];
+
+        yield 'credentials and query' => ['Error "https://u:p@h.test/x?token=S".', 'Error "https://h.test/x".'];
+        yield 'credentials without a query' => ['Error "https://u:p@h.test/x".', 'Error "https://h.test/x".'];
+        yield 'credentials without quotes' => ['Error https://u:p@h.test/x failed', 'Error https://h.test/x failed'];
+        yield 'credentials with a quote and an at sign' => ["Error https://u:p'w@d@h.test/x failed", 'Error https://h.test/x failed'];
+        yield 'credentials without a scheme' => ['Error "//u:p@h.test/x"', 'Error "//h.test/x"'];
+        yield 'credentials of another protocol' => ['DSN mysql://u:p@db:3306/app?charset=utf8 failed', 'DSN mysql://db:3306/app failed'];
+
+        yield 'no quotes' => ['GET https://h.test/x?token=S failed', 'GET https://h.test/x failed'];
+        yield 'no quotes, end of the message' => ['Cannot open https://h.test/x?token=S', 'Cannot open https://h.test/x'];
+        yield 'single quotes' => ["Error 'https://h.test/x?token=S' (403)", "Error 'https://h.test/x' (403)"];
+        yield 'backticks (Guzzle)' => ['Client error: `GET https://u:p@h.test/x?token=S` resulted in a `403 Forbidden` response', 'Client error: `GET https://h.test/x` resulted in a `403 Forbidden` response'];
+        yield 'angle brackets' => ['See <https://h.test/x?token=S> now', 'See <https://h.test/x> now'];
+        yield 'unclosed quote' => ['Error "https://h.test/x?q=a b&token=S', 'Error "https://h.test/x'];
+        yield 'relative path' => ['Error "x/y?token=S".', 'Error "x/y".'];
+        yield 'relative path without quotes' => ['Error at x/y?token=S now', 'Error at x/y now'];
+        yield 'query only' => ['Error "?token=S".', 'Error "".'];
+        yield 'space in the path' => ['Error "https://h.test/my file?token=S".', 'Error "https://h.test/my file".'];
+        yield 'space in the path without quotes' => ['Error https://h.test/my file?token=S now', 'Error https://h.test/my file now'];
+        yield 'space in the query' => ['Error "https://h.test/x?q=a b&token=S" (403)', 'Error "https://h.test/x" (403)'];
+        yield 'quote in the query' => ['Error "https://h.test/x?q="a"&token=S" (403)', 'Error "https://h.test/x" (403)'];
+        yield 'quote in the query without quotes' => ['Error https://h.test/x?q="a"&token=S now', 'Error https://h.test/x now'];
+        yield 'name without a value first' => ['Error "/x?flag&token=S"', 'Error "/x"'];
+        yield 'query without a name, with a scheme' => ['Error "https://h.test/x?S" and https://h.test/y?S now', 'Error "https://h.test/x" and https://h.test/y now'];
+        yield 'hash, with a scheme' => ['Error "https://h.test/x#token=S" and https://h.test/y#S now', 'Error "https://h.test/x" and https://h.test/y now'];
+        yield 'address in a quoted text' => ['Failed "for \'https://h.test/x?token=S\' today"', 'Failed "for \'https://h.test/x\' today"'];
+        yield 'several addresses' => ['"/a?b=S" https://h.test/c?S `d?e=S` \'/f?g=S\'', '"/a" https://h.test/c `d` \'/f\''];
+        yield 'JSON' => ['{"url":"https://h.test/x?token=S","id":7}', '{"url":"https://h.test/x","id":7}'];
+
+        foreach ([
+            'regular expression with ?'    => 'Parameter must match "/^a?b$/".',
+            'regular expression with #'    => 'Parameter must match "/#[a-z]+#/i".',
+            'path with #'                  => 'Cannot read "/tmp/a#b.php".',
+            'question after a quoted text' => 'Got "yes"/no? Use "x" instead',
+            'accent before a quote'        => 'Got "café"/no? Use "x" instead',
+            'question'                     => "Isn't it 'here'? a = b",
+            'address without a query'      => 'Error "https://h.test/@user/x" and https://h.test/y.',
+            'question after an address'    => 'Error "https://h.test/y failed, why?" #5',
+            'mail address'                 => 'Mail to a@b.test failed',
+        ] as $name => $message) {
+            yield $name => [$message, $message];
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideLongMessages(): iterable
+    {
+        foreach (['a', '"', '"a', '"a ', '"/a?x=1 ', '"a?x=1" ', '"a?x=1 ', '?', '?a', '?a=', '://', '://a', '"://a', ':', '/', '//a', '//a@', '@', '<', '\'a', 'https://u:p@h.test/x?token=S '] as $unit) {
+            foreach (['1', '0'] as $jit) {
+                yield $unit . ' (JIT ' . $jit . ')' => [$unit, $jit];
+            }
+        }
     }
 
     /**

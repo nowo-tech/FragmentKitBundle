@@ -29,7 +29,7 @@ Fragment Kit makes Twig fragment sub-requests resilient when `{ignore_errors: tr
 | Threat | Mitigation |
 |--------|------------|
 | XSS via fallback markup | Prefer minimal fallbacks; Twig auto-escapes by default. Do not dump stack traces in production templates. |
-| Information disclosure in Sentry | Tag only fragment metadata; align DSN and PII policies with your organization. |
+| Information disclosure in Sentry | Tag only fragment metadata; addresses are sent without query and credentials, with [limits](USAGE.md#addresses-in-the-reports); align DSN and PII policies with your organization. |
 | Untrusted URI reflection | Escape `fragment_uri` / `parent_uri` in custom fallbacks (Twig escaping is enough for normal use). |
 | Intentional stock Symfony failure behavior | Set `nowo_fragment_kit.enabled: false` when you do not want suppression. |
 

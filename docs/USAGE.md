@@ -7,6 +7,7 @@
   - [Example custom fallback](#example-custom-fallback)
 - [Overriding the default Twig template (REQ-TWIG-001)](#overriding-the-default-twig-template-req-twig-001)
 - [Sentry](#sentry)
+  - [Addresses in the reports](#addresses-in-the-reports)
 - [FrankenPHP worker](#frankenphp-worker)
 - [Demo](#demo)
 
@@ -85,6 +86,19 @@ Requires `sentry/sentry-symfony` 5.x or 6.x, with SentryBundle registered. Event
 ```bash
 composer require sentry/sentry-symfony
 ```
+
+### Addresses in the reports
+
+The extras `fragment.parent_uri` and `fragment.uri` contain the address without query, credentials and `#` part. In exception
+messages the bundle removes:
+
+- the query of an address: up to the closing quote when the address is in quotes, or else up to the next space or quote.
+  An address without a scheme (`/orders?token=…`) needs a `?` followed by `name=`; other text is not changed;
+- the credentials of an address (`https://user:password@…`).
+
+Secrets inside a path (`/reset/TOKEN`), encoded addresses (`/x%3Ftoken=…`) and addresses that are not valid
+(`https://user:pa/ss@…`) stay as they are. Other parts of the event come from the Sentry SDK, not from this bundle, and can
+contain the full address: request data, breadcrumbs and stack trace arguments. Use the SDK options for them.
 
 ## FrankenPHP worker
 

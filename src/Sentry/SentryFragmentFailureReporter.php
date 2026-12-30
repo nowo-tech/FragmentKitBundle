@@ -21,11 +21,17 @@ use Sentry\State\HubInterface;
  * the kernel is reused (FrankenPHP worker, `FRANKENPHP_RESET_KERNEL` unset/false). Only the shared service is kept, never a
  * scope.
  *
- * Addresses are sent as paths, without query string, credentials or `#` part. This includes the ones that Symfony puts in
- * exception messages.
+ * The two address extras are sent without query string, credentials or `#` part. Exception messages keep their text, except
+ * for the parts of an address that {@see self::cleanMessage()} removes.
  */
 final readonly class SentryFragmentFailureReporter implements FragmentFailureReporterInterface
 {
+    /** What starts a query: the first `?` or `#` of an address with a scheme; in any other text, only a `?` with `name=`. */
+    private const NAMED_QUERY = '\?(?=[\w.%\[\]&-]*=)';
+
+    /** Opening and closing quote of a quoted text. */
+    private const QUOTES = ['"' => '"', "'" => "'", '`' => '`', '<' => '>'];
+
     /**
      * @param array{enabled: bool, level: string} $config
      */
@@ -52,7 +58,7 @@ final readonly class SentryFragmentFailureReporter implements FragmentFailureRep
             $scope->setLevel($severity);
             $scope->addEventProcessor(static function (Event $event): Event {
                 foreach ($event->getExceptions() as $exception) {
-                    $exception->setValue(self::withoutQueryStrings($exception->getValue()));
+                    $exception->setValue(self::cleanMessage($exception->getValue()));
                 }
 
                 return $event;
@@ -99,11 +105,44 @@ final readonly class SentryFragmentFailureReporter implements FragmentFailureRep
     }
 
     /**
-     * Removes the query string of every quoted address (`"https://…?…"`, `"GET https://…?…"`, `"/…?…"`) in a message.
+     * Removes from the addresses in a message:
+     *
+     * - the query, up to the closing quote when the address is in quotes (the end of the message if it is never closed), or
+     *   up to the next space or quote when it is not;
+     * - the credentials: what is between `//` and `@`.
+     *
+     * A quote followed by a letter, a digit, `_`, `&` or `%` does not close anything: it is part of the query. Without a scheme
+     * only a `?` followed by `name=` starts a query, so regular expressions and plain text stay as they are.
+     *
+     * Not removed: secrets inside a path, encoded addresses and addresses that are not valid.
+     *
+     * No pattern reads the same text twice (possessive quantifiers), so the time grows with the length of the message only.
+     * If PCRE still gives up (a message of megabytes made of quotes, without JIT), the message is replaced, never sent as it is.
      */
-    private static function withoutQueryStrings(string $message): string
+    private static function cleanMessage(string $message): string
     {
-        return (string) preg_replace('~("(?:[A-Z]+ )?(?:[a-z][a-z0-9+.\-]*:/)?/[^"?#\s]*)[?#][^"]*"~i', '$1"', $message);
+        $patterns = [];
+        foreach (self::QUOTES as $open => $close) {
+            $withScheme = '[^"\'`<>?#:]*+(?::(?!//)[^"\'`<>?#:]*+)*+://[^\s"\'`<>?#]*+\K[?#]';
+            $other      = '[^"\'`<>?]*+\K' . self::NAMED_QUERY;
+            $patterns[] = '~(?<![\w\x80-\xff])' . $open . '(?:' . $withScheme . '|' . $other . ')' . self::upTo($close, '') . '~';
+        }
+
+        $rest       = self::upTo('"\'`<>', '\s');
+        $patterns[] = '~://[^\s"\'`<>?#]*+\K(?:[?#]' . $rest . ')?+|' . self::NAMED_QUERY . $rest . '~';
+        $patterns[] = '~//\K(?:' . self::upTo('"\'`<>', '\s/?#@') . '@)++~';
+
+        return preg_replace($patterns, '', $message) ?? '[message removed: its addresses could not be cleaned]';
+    }
+
+    /**
+     * Pattern for everything before one of the closing quotes, or before one of the other characters.
+     */
+    private static function upTo(string $quotes, string $others): string
+    {
+        $text = '[^' . $quotes . $others . ']*+';
+
+        return $text . '(?:[' . $quotes . '](?=[\w&%])' . $text . ')*+';
     }
 
     private function resolveSeverity(string $level): Severity
